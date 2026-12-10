@@ -463,6 +463,7 @@
         const h = data[i]; if (!h || !insp || i === cur) return;
         cur = i;
         const tile = $('.pti-tile', insp);
+        insp.dataset.i = i;
         tile.className = 'pti-tile el--' + h.cat;
         tile.innerHTML = `<span class="n"><b>${h.no}</b><span>${h.year || '—'}</span></span><span class="sym">${h.sym}</span><span class="cat">${h.catLabel}</span>`;
         $('.pti-k', insp).textContent = h.catLabel + (h.year ? ' · ' + h.year : '');
@@ -529,6 +530,11 @@
     const open = (i) => { lastFocus = document.activeElement; render(i); modal.classList.add('is-open'); modal.setAttribute('aria-hidden', 'false'); lenis?.stop(); release = trapFocus(modal); $('.eld-close', modal).focus(); };
     const close = () => { modal.classList.remove('is-open'); modal.setAttribute('aria-hidden', 'true'); lenis?.start(); release?.(); lastFocus?.focus(); };
     $$('.el:not(.el--gap)').forEach((el) => el.addEventListener('click', () => open(+el.dataset.i)));
+    $$('.pt-inspect').forEach((p) => {
+      p.setAttribute('role', 'button'); p.tabIndex = 0; p.setAttribute('aria-label', 'Open the honour shown here');
+      p.addEventListener('click', () => open(+(p.dataset.i || 0)));
+      p.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(+(p.dataset.i || 0)); } });
+    });
     $('.eld-close', modal).addEventListener('click', close);
     $('.eld-bg', modal).addEventListener('click', close);
     addEventListener('keydown', (e) => {
