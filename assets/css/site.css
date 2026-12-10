@@ -878,3 +878,32 @@ html, body { overflow-x: clip; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   [data-reveal] { opacity: 1 !important; transform: none !important; }
 }
+
+/* ---- mobile polish (Dec 2026) ---- */
+.polaroid { padding-bottom: 14px; }
+.polaroid figcaption { position: static; padding: 10px 2px 0; line-height: 1.2; }
+.clip > .pin + .role { padding-top: 18px; }
+.m-slider > .slider-ui { display: none; }
+@media (max-width: 760px) {
+  .paper-row { grid-template-columns: 1fr; gap: 8px; padding: 20px 0; }
+  .paper-row .yr { color: var(--blue); padding-top: 0; }
+  .paper-row .acts { grid-column: auto; justify-content: flex-start; margin-top: 4px; }
+}
+@media (max-width: 600px) {
+  .topic-card .tc-x { display: none; }
+  .clips.certs { display: flex; grid-template-columns: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; gap: 14px; margin: 0 calc(var(--gutter) * -1); padding: 24px var(--gutter) 12px; scroll-padding: 0 var(--gutter); }
+  .clips.certs::-webkit-scrollbar { display: none; }
+  .clips.certs .clip { flex: none; width: 84%; scroll-snap-align: start; transform: none; }
+  .m-slider > .slider-ui { display: flex; margin-top: 12px; }
+  .ventures .clip:not(.parent) { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 18px; align-items: start; }
+  .ventures .clip:not(.parent) > * { grid-column: 2; }
+  .ventures .clip:not(.parent) .logo { grid-column: 1; grid-row: 1 / span 6; height: 52px; margin: 2px 0 0; place-items: center; justify-content: center; }
+  .ventures .clip:not(.parent) .logo img { height: 40px; }
+  .ventures .clip:not(.parent) .logo .wm { font-size: 30px; }
+  .ventures .clip:not(.parent) h3 { margin-top: 4px; }
+}
+@media (max-width: 600px) {
+  .ventures .clip:not(.parent):has(.logo .wm) { display: block; }
+  .ventures .clip:not(.parent):has(.logo .wm) .logo { height: auto; margin-bottom: 14px; justify-content: start; place-items: center start; }
+  .ventures .clip:not(.parent) .logo .wm { font-size: 34px; }
+}

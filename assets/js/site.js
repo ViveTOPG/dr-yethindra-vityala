@@ -675,7 +675,7 @@
   /* photo sliders: buttons move one frame; counter and bar follow the scroll */
   function initSliders() {
     $$('[data-slider]').forEach((s) => {
-      const track = $('.slider-track', s), cards = $$('.sl-card', s);
+      const track = $('.slider-track, .clips', s), cards = $$('.sl-card, .clip', s);
       const count = $('.slider-count b', s), bar = $('.slider-bar i', s);
       const [prev, next] = $$('.slider-btn', s);
       const stepW = () => (cards[1] ? cards[1].offsetLeft - cards[0].offsetLeft : track.clientWidth);
