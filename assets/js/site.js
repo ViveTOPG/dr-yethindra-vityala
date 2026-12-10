@@ -168,7 +168,8 @@
     const track = $('.ecg-track', ecg);
     const svg = $('.ecg-svg', ecg);
     const nodes = $$('.ecg-node', ecg);
-    const H = track.clientHeight, mid = H * 0.5, gap = Math.max(300, Math.min(380, innerWidth * 0.24));
+    const H = track.clientHeight, gap = Math.max(300, Math.min(380, innerWidth * 0.24));
+    let mid = H * 0.5;
     const startX = innerWidth * 0.42;
     const lastX = startX + (nodes.length - 1) * gap;
     const PEN = 0.62; // the "pen" sits at 62% of the screen; everything left of it is drawn
@@ -180,17 +181,29 @@
     let d = `M0 ${mid}`;
     const xs = nodes.map((_, i) => startX + i * gap);
     let x = 0;
+    nodes.forEach((n, i) => n.classList.add(i % 2 ? 'down' : 'up'));
+    const tb = track.getBoundingClientRect();
+    const tallest = (cls) => Math.max(0, ...nodes.filter((n) => n.classList.contains(cls)).map((n) => $('.card', n).offsetHeight));
+    const progTop = $('.ecg-progress', ecg).getBoundingClientRect().top - tb.top;
+    const headBottom = $('.ecg-head', ecg).getBoundingClientRect().bottom - tb.top;
+    // highest a peak dot may sit and lowest a trough dot may sit, so no card touches the heading or the progress line;
+    // on short screens the baseline moves to share what room there is
+    const lo = headBottom + 16 + 22 + tallest('up');
+    const hi = progTop - 20 - 22 - tallest('down');
+    mid = lo + H * 0.15 <= hi - H * 0.1 ? Math.min(Math.max(H * 0.5, lo + H * 0.15), hi - H * 0.1) : (lo + hi) / 2;
+    d = `M0 ${mid}`;
+    const upMax = Math.max(6, mid - lo);
+    const downD = Math.max(6, Math.min(H * 0.3, hi - mid));
     xs.forEach((nx, i) => {
       // small p-waves between spikes for a real trace feel
       for (let px = x + 60; px < nx - 70; px += 110) d += ` L${px} ${mid} q 14 -14 28 0`;
-      const amp = i % 2 ? 0.38 : 0.48;
-      d += ` L${nx - 30} ${mid} L${nx - 18} ${mid + 14} L${nx - 6} ${mid - H * amp} L${nx + 8} ${mid + H * 0.3} L${nx + 20} ${mid} q 22 -22 44 0`;
+      const peak = Math.min(H * (i % 2 ? 0.38 : 0.48), upMax);
+      d += ` L${nx - 30} ${mid} L${nx - 18} ${mid + 14} L${nx - 6} ${mid - peak} L${nx + 8} ${mid + downD} L${nx + 20} ${mid} q 22 -22 44 0`;
       x = nx + 64;
       const n = nodes[i];
       // pin the dot to the exact tip: the peak (up) or the trough (down) of this spike
       n.style.left = (i % 2 ? nx + 8 : nx - 6) + 'px';
-      n.style.top = (i % 2 ? mid + H * 0.3 : mid - H * amp) + 'px';
-      n.classList.add(i % 2 ? 'down' : 'up');
+      n.style.top = (i % 2 ? mid + downD : mid - peak) + 'px';
     });
     d += ` L${W} ${mid}`;
     $$('path', svg).forEach((p) => p.setAttribute('d', d));
@@ -274,7 +287,7 @@
     initAboutMark();
     initAccordion();
     initForm();
-    $$('.marquee-track').forEach((t) => { if (!t.dataset.dup) { t.innerHTML += t.innerHTML; t.dataset.dup = 1; } });
+    $$('.marquee-track').forEach((t) => { if (!t.dataset.dup) { [...t.children].forEach((c) => { const d = c.cloneNode(true); d.setAttribute('aria-hidden', 'true'); d.tabIndex = -1; t.appendChild(d); }); t.dataset.dup = 1; } });
     if (reduced || !hasGSAP) $$('[data-count]').forEach((el) => { el.textContent = Number(el.dataset.count).toLocaleString('en-IN'); });
   }
 
@@ -548,11 +561,16 @@
         if (ok) n++;
       });
       if (count) count.textContent = `${n} of ${rows.length} shown`;
+      const lt = $('.lib-topic b'); if (lt) lt.textContent = topic === 'all' ? 'All topics' : ($(`.topic-card[data-topic="${topic}"]`)?.dataset.label || topic);
+      const reset = $('.lib-topic [data-topic="all"]'); if (reset) reset.hidden = topic === 'all';
       if (empty) empty.hidden = n > 0;
       if (hasGSAP) ScrollTrigger.refresh();
     };
     input?.addEventListener('input', apply);
-    $$('[data-topic]').forEach((c) => c.addEventListener('click', () => { topic = c.dataset.topic; $$('[data-topic]').forEach((x) => x.setAttribute('aria-pressed', String(x === c))); apply(); }));
+    $$('[data-topic]').forEach((c) => c.addEventListener('click', () => {
+      topic = c.dataset.topic; $$('[data-topic]').forEach((x) => x.setAttribute('aria-pressed', String(x === c))); apply();
+      if (c.classList.contains('topic-card')) { const lib = $('#library'); if (lib) lenis ? lenis.scrollTo(lib, { offset: -70 }) : lib.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); }
+    }));
     $$('[data-type]').forEach((c) => c.addEventListener('click', () => { type = c.dataset.type; $$('[data-type]').forEach((x) => x.setAttribute('aria-pressed', String(x === c))); apply(); }));
     const q0 = new URLSearchParams(location.search).get('q');
     if (q0 && input) input.value = q0;
@@ -592,7 +610,7 @@
       const talks = $$('.slide', th);
       const marks = $$('.strip-year', th);
       const yearBtns = $$('[data-jump]', th);
-      const out = { i: $('.th-i', th), n: $('.th-n', th), kind: $('.th-kind', th), year: $('.th-year', th), title: $('.th-title', th), desc: $('.th-desc', th), total: $('.th-total', th) };
+      const out = { i: $('.th-i', th), n: $('.th-n', th), kind: $('.th-kind', th), year: $('.th-year', th), title: $('.th-title', th), event: $('.th-event', th), desc: $('.th-desc', th), total: $('.th-total', th) };
       let cur = 0;
       const shown = () => talks.filter((t) => !t.hidden);
       const center = (el) => strip.scrollTo({ left: el.offsetLeft - (strip.clientWidth - el.offsetWidth) / 2, behavior: reduced ? 'auto' : 'smooth' });
@@ -606,8 +624,10 @@
         out.n.textContent = v.length;
         out.kind.textContent = t.dataset.where;
         out.year.textContent = t.dataset.year;
-        out.title.textContent = t.dataset.title;
-        out.desc.textContent = t.dataset.desc || '';
+        const paper = t.dataset.paper;
+        out.title.textContent = paper || t.dataset.title;
+        if (out.event) out.event.textContent = paper ? t.dataset.title : '';
+        out.desc.textContent = paper ? '' : (t.dataset.desc || '');
         yearBtns.forEach((b) => b.classList.toggle('on', b.dataset.jump === t.dataset.year));
         if (scroll) center(t);
       };
