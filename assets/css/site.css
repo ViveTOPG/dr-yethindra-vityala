@@ -730,6 +730,7 @@ a.pl-tile:hover { transform: translateY(-2px); box-shadow: 0 12px 22px -16px rgb
 .lib-topic .mono { color: var(--mute); font-size: 12.5px; }
 .lib-topic b { font-family: var(--f-serif); font-weight: 400; font-size: 22px; }
 .lib-note { color: var(--mute); margin: 18px 0 0; font-size: 12.5px; }
+.lib-more { margin-top: 26px; }
 
 /* ---------- about: chapters ---------- */
 .chapter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.85fr); gap: clamp(20px, 3vw, 48px); padding: clamp(40px, 6vw, 80px) 0; border-top: 1px solid var(--line-2); }

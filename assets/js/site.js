@@ -556,23 +556,31 @@
     let topic = 'all', type = 'all';
     rows.forEach((r) => { const h = $('h3', r); r._title = h.textContent; r._hay = r.textContent.toLowerCase(); });
     const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // with no search or filter the list starts with the newest papers; the button shows the rest
+    const FIRST = 20; let expanded = false;
+    const more = $('.lib-more', lib);
     const apply = () => {
       const q = (input?.value || '').trim().toLowerCase();
-      let n = 0;
+      const browsing = !q && topic === 'all' && type === 'all' && !expanded;
+      let n = 0, shown = 0;
       rows.forEach((r) => {
         const ok = (topic === 'all' || (r.dataset.topics || '').split(',').includes(topic)) && (type === 'all' || r.dataset.type === type) && (!q || r._hay.includes(q));
-        r.hidden = !ok;
+        const vis = ok && (!browsing || shown < FIRST);
+        r.hidden = !vis;
+        if (vis) shown++;
         const h = $('h3', r);
         h.innerHTML = q && ok ? r._title.replace(new RegExp('(' + esc(q) + ')', 'ig'), '<mark>$1</mark>') : r._title;
         if (ok) n++;
       });
-      if (count) count.textContent = `${n} of ${rows.length} shown`;
+      if (count) count.textContent = `${shown} of ${rows.length} shown`;
+      if (more) { more.hidden = shown >= n; more.textContent = `Show all ${n} papers`; }
       const lt = $('.lib-topic b'); if (lt) lt.textContent = topic === 'all' ? 'All topics' : ($(`.topic-card[data-topic="${topic}"]`)?.dataset.label || topic);
       const reset = $('.lib-topic [data-topic="all"]'); if (reset) reset.hidden = topic === 'all';
       if (empty) empty.hidden = n > 0;
       if (hasGSAP) ScrollTrigger.refresh();
     };
     input?.addEventListener('input', apply);
+    more?.addEventListener('click', () => { expanded = true; apply(); });
     $$('[data-topic]').forEach((c) => c.addEventListener('click', () => {
       topic = c.dataset.topic; $$('[data-topic]').forEach((x) => x.setAttribute('aria-pressed', String(x === c))); apply();
       if (c.classList.contains('topic-card')) { const lib = $('#library'); if (lib) lenis ? lenis.scrollTo(lib, { offset: -70 }) : lib.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); }
