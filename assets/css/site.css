@@ -907,3 +907,103 @@ html, body { overflow-x: clip; }
   .ventures .clip:not(.parent):has(.logo .wm) .logo { height: auto; margin-bottom: 14px; justify-content: start; place-items: center start; }
   .ventures .clip:not(.parent) .logo .wm { font-size: 34px; }
 }
+
+/* === mobile pass 2 — pkg A: chrome + home === */
+.brand-m { display: none; }
+@media (max-width: 760px) {
+  .brand-m { display: inline-flex; align-items: center; gap: 8px; font-family: var(--f-serif); font-size: 21px; letter-spacing: -0.01em; text-transform: none; line-height: 1; min-height: 44px; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity 0.35s var(--ease), transform 0.35s var(--ease), visibility 0s 0.35s; }
+  .brand-m .ecg-mini { width: 26px; height: 14px; color: var(--pulse); flex: none; }
+  .topbar.is-scrolled .brand-m { opacity: 1; visibility: visible; transform: none; transition: opacity 0.35s var(--ease), transform 0.35s var(--ease), visibility 0s; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .hero { min-height: 100svh; }
+  .hero-kicker { margin-bottom: 0; }
+  .hero-name { margin-top: auto; padding-top: 48px; }
+  .hero-name .dr { font-size: 0.3em; vertical-align: 1.75em; }
+  .hero-foot { gap: 12px; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .hero-cta { width: 100%; flex-wrap: nowrap; }
+  .hero-cta .pill { flex: 1 1 0; justify-content: center; padding: 0 12px; }
+}
+@media (max-width: 820px) {
+  .stack-body .media:has(> img) { aspect-ratio: auto; background: var(--blue); }
+  .stack-body .media > img { position: static; width: 100%; height: auto; object-fit: initial; background: none; }
+}
+@media (pointer: coarse) {
+  .ab-links a { min-height: 44px; }
+  .footer-line > a, .fl-social a { display: inline-flex; align-items: center; min-height: 44px; }
+  .footer-line { align-items: center; }
+  .fl-social { gap: 0 22px; }
+}
+@media (max-width: 760px) { .footer-line { gap: 0 22px; } .fl-name { padding-bottom: 6px; } }
+@media (max-height: 520px) and (orientation: landscape) {
+  .drawer nav a { font-size: 34px; padding: 10px 0; }
+  .drawer { padding-top: calc(var(--nav-h) + 4px); }
+}
+html:has(body.menu-open) { overflow: hidden; }
+
+/* === mobile pass 2 — pkg B: about, contact, legal, paper === */
+.legal ul { margin: 0 0 1em; padding-left: 1.1em; }
+.legal li { margin-bottom: 0.5em; }
+@media (max-width: 760px) {
+  main > section.wrap[aria-label="Portrait"] { padding-bottom: 64px; }
+  .about-fig { max-width: none; display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 16px; align-items: end; }
+  .about-fig .fig-note { margin: 0; font-size: 19px; line-height: 1.25; padding-bottom: 2px; }
+  .facts--readout { grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  .facts--readout .fact { padding: 14px 0 16px; align-content: start; }
+  .facts--readout .fact .k { min-height: 2.9em; padding-top: 0; }
+  .facts--readout .fact .v b { font-size: 30px !important; font-family: var(--f-serif); font-weight: 400; letter-spacing: 0 !important; line-height: 1; }
+  .facts--readout .fact .v small { text-transform: none; font-family: var(--f-display); font-size: 13.5px; line-height: 1.4; margin-top: 6px; }
+  .facts--readout .fact:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .ventures .clip:not(.parent):has(.logo .wm) .logo { display: none; }
+  #form .statement { gap: 48px; }
+}
+@media (max-width: 900px) {
+  #form .statement > * { min-width: 0; }
+  #form .formgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #form .field > input, #form .field > select { min-width: 0; width: 100%; }
+}
+@media (max-width: 600px) { #form .formgrid { grid-template-columns: minmax(0, 1fr); } }
+@media (pointer: coarse) {
+  .phero .crumb a, .legal p a { display: inline-block; padding: 12px 0; }
+  .phero .crumb { margin-bottom: 10px; }
+}
+
+/* === mobile pass 2 — pkg C: research, awards, media, lists === */
+.lib-more[hidden] { display: none; }
+@media (max-width: 760px) {
+  .row { padding-left: 0; padding-right: 0; }
+  .row:hover { padding-left: 0; }
+  .press-lead .press-feature .hl, .press-feature .hl { max-width: none; }
+  .press-row { grid-template-columns: 80px minmax(0, 1fr) 44px; gap: 12px; min-height: 72px; }
+  .press-row .go { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; }
+  .press-feature .go { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0; align-self: flex-start; }
+  .press-feature { gap: 10px; }
+  .slide .lbl { font-size: 12px; }
+}
+@media (max-width: 600px) {
+  .clips.certs { align-items: flex-start; }
+  .statement .clip[style*="grid-template-columns"] h3 { font-size: 18px; line-height: 1.25; }
+}
+@media (pointer: coarse) {
+  section[aria-label="Research metrics"] p.mono a { display: inline-block; padding: 14px 2px; }
+  .kbd-only { display: none; }
+}
+
+/* === mobile pass 2 — review fixes === */
+@media (max-width: 600px) {
+  /* certificate slider: cards keep their full text and their own height, so the counter and arrows sit above the track instead of floating under the shorter cards */
+  .m-slider { display: flex; flex-direction: column; }
+  .m-slider > .slider-ui { order: -1; margin: -8px 0 0; }
+  .m-slider > .clips.certs { padding-bottom: 0; }
+}
+@media (pointer: coarse) and (max-height: 520px) and (orientation: landscape) {
+  /* landscape phones fall outside the 760px block: same press tap targets and full-width headlines */
+  .press-lead .press-feature .hl, .press-feature .hl { max-width: none; }
+  .press-row { grid-template-columns: 110px minmax(0, 1fr) 44px; min-height: 72px; }
+  .press-row .go { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; }
+  .press-feature .go { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0; align-self: flex-start; }
+}
+@media (max-width: 760px) {
+  /* book cards: the paperclip sat on top of the year; clip it to the cover instead */
+  .statement .clip[style*="grid-template-columns"] > .pin { left: 62px; }
+}

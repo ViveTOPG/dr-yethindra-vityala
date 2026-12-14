@@ -248,7 +248,7 @@
     const o = { p: 0 };
     gsap.to(o, {
       p: 1, ease: 'none',
-      scrollTrigger: { trigger: w, start: 'top top', end: '+=100%', scrub: true, pin: true },
+      scrollTrigger: { trigger: w, start: 'top top', end: () => (matchMedia('(max-width: 760px)').matches ? '+=55%' : '+=100%'), scrub: true, pin: true },
       onUpdate: () => {
         // a diagonal edge sweeping from bottom-right to top-left, fully covered at the end of the pin
         const p = o.p * 160;
