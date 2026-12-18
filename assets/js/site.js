@@ -103,7 +103,7 @@
     if (photo) gsap.from(photo, { scale: 1.08, duration: 2, ease: 'expo.out' });
     let fromSite = false;
     try { fromSite = 'onpagereveal' in window && new URL(document.referrer).origin === location.origin; } catch {}
-    if (!fromSite) gsap.from('.hero-kicker, .hero-foot > *, .phero-grid > *, .phero .crumb', { y: 24, opacity: 0, duration: 1, ease: 'power3.out', stagger: 0.06, delay: 0.25 });
+    if (!fromSite) gsap.from('.hero-kicker, .hero-foot > *, .phero-grid > *, .phero-aside, .phero .crumb', { y: 24, opacity: 0, duration: 1, ease: 'power3.out', stagger: 0.06, delay: 0.25 });
   }
   heroIn();
 
@@ -240,6 +240,68 @@
       invalidateOnRefresh: true, onUpdate: (st) => render(st.progress),
     });
     render(0);
+  }
+
+  /* ---------- ECG heartbeat timeline, phones and tablets: a vertical trace that scroll draws ---------- */
+  if (ecg && matchMedia('(max-width: 860px)').matches) {
+    const list = $('.ecg-list', ecg), svg = $('.ecg-vsvg', ecg);
+    const items = list ? $$('li', list) : [];
+    if (svg && items.length) {
+      ecg.classList.add('ecg-live');
+      const NS = 'http://www.w3.org/2000/svg';
+      const SW = 62, X = 20, REACH = 30; // gutter width, baseline x, how far a spike reaches toward the text
+      const paths = $$('path', svg);
+      const live = $('.live', svg);
+      const clip = document.createElementNS(NS, 'clipPath'); clip.id = 'ecg-vclip';
+      const rect = document.createElementNS(NS, 'rect'); rect.setAttribute('x', -SW); rect.setAttribute('y', 0); rect.setAttribute('width', SW * 3); rect.setAttribute('height', 0);
+      clip.appendChild(rect); svg.appendChild(clip);
+      live.setAttribute('clip-path', 'url(#ecg-vclip)');
+      const tips = items.map(() => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('r', 5); c.setAttribute('class', 'tip'); svg.appendChild(c); return c; });
+      const pen = document.createElementNS(NS, 'circle'); pen.setAttribute('r', 5); pen.setAttribute('class', 'pen'); svg.appendChild(pen);
+      const years = items.map((li) => $('.yr', li).textContent);
+      const yearEl = $('.ecg-mbar .ecg-bpm b', ecg), bar = $('.ecg-mbar .bar i', ecg);
+      let H = 0, ys = [], xAt = new Float32Array(2), shown = -2, prog = 0;
+      const build = () => {
+        H = list.offsetHeight;
+        svg.setAttribute('viewBox', `0 0 ${SW} ${H}`); svg.setAttribute('width', SW); svg.setAttribute('height', H);
+        // each beat peaks level with the middle of its year (offsetTop ignores the reveal transform)
+        ys = items.map((li) => li.offsetTop + $('.yr', li).offsetHeight / 2);
+        let d = `M${X} 0`, y = 0;
+        ys.forEach((ny, i) => {
+          for (let py = y + 26; py < ny - 46; py += 58) d += ` L${X} ${py} q -9 8 0 16`; // small p-waves between beats
+          const reach = i % 2 ? REACH * 0.78 : REACH;
+          d += ` L${X} ${ny - 26} L${X - 6} ${ny - 17} L${X + reach} ${ny} L${X - 12} ${ny + 11} L${X} ${ny + 19} q -10 9 0 18`;
+          y = ny + 37;
+          tips[i].setAttribute('cx', X + reach); tips[i].setAttribute('cy', ny);
+        });
+        d += ` L${X} ${H}`;
+        paths.forEach((p) => p.setAttribute('d', d));
+        // y -> x lookup so the pen rides the line through every spike
+        xAt = new Float32Array(Math.ceil(H) + 2).fill(X);
+        for (let l = 0, L = live.getTotalLength(); l <= L; l += 1.5) { const pt = live.getPointAtLength(l); xAt[Math.max(0, Math.round(pt.y))] = pt.x; }
+      };
+      const render = (p) => {
+        prog = p;
+        const py = p * H;
+        rect.setAttribute('height', py);
+        pen.setAttribute('cy', py); pen.setAttribute('cx', xAt[Math.round(py)] ?? X);
+        if (bar) bar.style.transform = `scaleX(${p})`;
+        let last = -1;
+        items.forEach((li, i) => { const on = ys[i] <= py + 1; li.classList.toggle('on', on); tips[i].classList.toggle('on', on); if (on) last = i; });
+        if (last !== shown) { shown = last; if (yearEl) yearEl.textContent = years[Math.max(0, last)]; }
+      };
+      build();
+      // no pin and no scrub: the pen sits on a line 62% down the screen and the page scrolls past it
+      const vst = ScrollTrigger.create({
+        trigger: list, start: 'top 62%', end: 'bottom 62%',
+        onRefresh: (st) => { build(); render(st.progress); },
+        onUpdate: (st) => render(st.progress),
+      });
+      render(0);
+      // pass 3 review: ScrollTrigger skips its refresh when a phone is rotated back to the size it loaded at, which left the trace built for the other orientation
+      let rz = 0;
+      window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (list.offsetHeight !== H) { ScrollTrigger.refresh(); render(vst.progress); } }, 300); });
+    }
   }
 
   /* ---------- diagonal cobalt wipe ---------- */
@@ -388,7 +450,7 @@
       const target = 68 + Math.min(92, speed * 0.045);
       bpm += (target - bpm) * (target > bpm ? 0.08 : 0.012);
       if (bpmEl) { bpmEl.textContent = Math.round(bpm); bpmEl.parentElement.style.setProperty('--beat', (60 / bpm).toFixed(2) + 's'); }
-      if (ctx && buf) {
+      if (ctx && buf && buf.length) {
         const sweep = Math.max(180, W * 0.16) * dt;
         const amp = Hc * 0.36 * (1 + (bpm - 68) / 160);
         for (let s = 0; s < sweep; s++) {
