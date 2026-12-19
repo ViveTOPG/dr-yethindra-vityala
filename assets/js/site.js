@@ -712,8 +712,8 @@
       $$('[data-prev]', th).forEach((b) => b.addEventListener('click', () => step(-1)));
       $$('[data-next]', th).forEach((b) => b.addEventListener('click', () => step(1)));
       yearBtns.forEach((b) => b.addEventListener('click', () => { const t = shown().find((x) => x.dataset.year === b.dataset.jump); if (t) select(talks.indexOf(t)); }));
-      $$('[data-kind]', th).forEach((b) => b.addEventListener('click', () => {
-        $$('[data-kind]', th).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      $$('.th-tabs [data-kind]', th).forEach((b) => b.addEventListener('click', () => {
+        $$('.th-tabs [data-kind]', th).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
         const k = b.dataset.kind;
         talks.forEach((t) => { t.hidden = k !== 'all' && t.dataset.kind !== k; });
         marks.forEach((m) => { m.hidden = !talks.some((t) => !t.hidden && t.dataset.year === m.dataset.year); });

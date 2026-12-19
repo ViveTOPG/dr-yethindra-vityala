@@ -1172,3 +1172,52 @@ html:has(body.menu-open) { overflow: hidden; }
 @media (min-width: 761px) and (max-width: 1100px) { .ph-honours .ph-pol { width: clamp(180px, 26vw, 280px); } }
 /* mobile journey: milestones the pen has not reached stay readable */
 @media (max-width: 860px) { .ecg-live .ecg-list li { opacity: 0.5; } .ecg-live .ecg-list li.on { opacity: 1; } }
+
+/* === pass 4 — mobile stage monitor === */
+/* one unit: filters → monitor → timeline strip → caption of the chosen talk */
+@media (max-width: 760px) {
+  .theatre { display: flex; flex-direction: column; }
+  .th-stage { display: contents; }
+  .th-bar { order: 1; flex-wrap: nowrap; gap: 12px; padding-bottom: 12px; }
+  .th-stage .monitor { order: 2; margin-top: 20px; }
+  .strip-wrap { order: 3; margin-top: 14px; border-top: 0; }
+  .th-now { order: 4; }
+
+  /* filters: a tidy 2 × 2 */
+  .th-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .th-tabs button { height: auto; min-height: 44px; padding: 0 10px; display: flex; justify-content: center; align-items: center; white-space: nowrap; }
+
+  /* years: edge to edge, a fade says there is more */
+  .th-years { margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); max-width: none; gap: 0;
+    -webkit-mask-image: linear-gradient(90deg, #000 84%, transparent); mask-image: linear-gradient(90deg, #000 84%, transparent); }
+  .th-years button { height: 44px; padding: 0 10px; }
+  .th-years button:first-child { margin-left: -10px; }
+  .th-years button.on::after { left: 10px; right: 10px; }
+
+  /* monitor: a little more compact */
+  .monitor-trace { height: 34px; margin-top: 10px; }
+  .monitor-ctrl { margin-top: 10px; }
+  .monitor-ctrl .btns button { width: 46px; height: 46px; }
+
+  /* filmstrip: a horizontal timeline that runs under the screen edge */
+  .strip { align-items: flex-start; margin: 0 calc(var(--gutter) * -1); padding: 2px var(--gutter) 14px;
+    scroll-snap-type: x mandatory; scroll-padding: 0 var(--gutter); scrollbar-width: none;
+    -webkit-mask-image: none; mask-image: none; }
+  .strip::-webkit-scrollbar { display: none; }
+  .slide { width: calc((100vw - var(--gutter) - 28px) / 2.28); margin-top: 32px; gap: 8px; }
+  .slide:hover { transform: none; }
+  .slide .t { font-size: 13px; line-height: 1.3; }
+  .strip-year, .strip-year:first-child { position: relative; align-self: flex-start; width: 0; padding: 0; border: 0; margin-right: -14px; scroll-snap-align: none; }
+  .strip-year span { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; writing-mode: horizontal-tb; transform: none; font-size: 20px; line-height: 24px; white-space: nowrap; }
+  .strip-year span::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--pulse); }
+  .strip-year span::after { content: ""; flex: none; width: 22px; height: 1px; background: var(--line-2); }
+
+  /* caption: count and meta on one line, then the title */
+  .th-now { grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 10px 14px; margin-top: 8px; padding-top: 18px; border-top: 1px solid var(--line-2); }
+  .th-now > * { grid-column: 1 / -1; }
+  .th-now > .th-count { grid-column: 1; }
+  .th-now > .th-meta { grid-column: 2; justify-self: end; text-align: right; }
+  .th-count b { font-size: 40px; }
+  .th-title { font-size: 24px; line-height: 1.15; }
+  .th-desc { -webkit-line-clamp: 4; font-size: 15.5px; }
+}
