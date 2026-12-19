@@ -163,54 +163,20 @@
   });
 
   /* ---------- ECG heartbeat timeline ---------- */
+  /* one horizontal trace for every screen: scroll pins the section and drives the line sideways.
+     Phones and tablets (<= 860px) get the same trace with wider cards, a centred first and last
+     milestone and a longer, calmer scroll. Screens under 500px tall (landscape phones) keep the plain list. */
   const ecg = $('.ecg-sec');
-  if (ecg && matchMedia('(min-width: 861px)').matches) {
+  if (ecg) {
     const track = $('.ecg-track', ecg);
     const svg = $('.ecg-svg', ecg);
     const nodes = $$('.ecg-node', ecg);
-    const H = track.clientHeight, gap = Math.max(300, Math.min(380, innerWidth * 0.24));
-    let mid = H * 0.5;
-    const startX = innerWidth * 0.42;
-    const lastX = startX + (nodes.length - 1) * gap;
-    const PEN = 0.62; // the "pen" sits at 62% of the screen; everything left of it is drawn
-    const W = lastX + innerWidth * (1 - PEN) + 120;
-    track.style.width = W + 'px';
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.setAttribute('width', W);
-    // build the ECG: flat baseline with a QRS complex at each milestone
-    let d = `M0 ${mid}`;
-    const xs = nodes.map((_, i) => startX + i * gap);
-    let x = 0;
-    nodes.forEach((n, i) => n.classList.add(i % 2 ? 'down' : 'up'));
-    const tb = track.getBoundingClientRect();
-    const tallest = (cls) => Math.max(0, ...nodes.filter((n) => n.classList.contains(cls)).map((n) => $('.card', n).offsetHeight));
-    const progTop = $('.ecg-progress', ecg).getBoundingClientRect().top - tb.top;
-    const headBottom = $('.ecg-head', ecg).getBoundingClientRect().bottom - tb.top;
-    // highest a peak dot may sit and lowest a trough dot may sit, so no card touches the heading or the progress line;
-    // on short screens the baseline moves to share what room there is
-    const lo = headBottom + 16 + 22 + tallest('up');
-    const hi = progTop - 20 - 22 - tallest('down');
-    mid = lo + H * 0.15 <= hi - H * 0.1 ? Math.min(Math.max(H * 0.5, lo + H * 0.15), hi - H * 0.1) : (lo + hi) / 2;
-    d = `M0 ${mid}`;
-    const upMax = Math.max(6, mid - lo);
-    const downD = Math.max(6, Math.min(H * 0.3, hi - mid));
-    xs.forEach((nx, i) => {
-      // small p-waves between spikes for a real trace feel
-      for (let px = x + 60; px < nx - 70; px += 110) d += ` L${px} ${mid} q 14 -14 28 0`;
-      const peak = Math.min(H * (i % 2 ? 0.38 : 0.48), upMax);
-      d += ` L${nx - 30} ${mid} L${nx - 18} ${mid + 14} L${nx - 6} ${mid - peak} L${nx + 8} ${mid + downD} L${nx + 20} ${mid} q 22 -22 44 0`;
-      x = nx + 64;
-      const n = nodes[i];
-      // pin the dot to the exact tip: the peak (up) or the trough (down) of this spike
-      n.style.left = (i % 2 ? nx + 8 : nx - 6) + 'px';
-      n.style.top = (i % 2 ? mid + downD : mid - peak) + 'px';
-    });
-    d += ` L${W} ${mid}`;
-    $$('path', svg).forEach((p) => p.setAttribute('d', d));
-    // the drawn trace is revealed by a clip rect that ends exactly at the pen, so line, cards and year stay in sync
     const NS = 'http://www.w3.org/2000/svg';
+    const PEN = 0.62; // the "pen" sits at 62% of the screen; everything left of it is drawn
+    nodes.forEach((n, i) => n.classList.add(i % 2 ? 'down' : 'up'));
+    // the drawn trace is revealed by a clip rect that ends exactly at the pen, so line, cards and year stay in sync
     const clip = document.createElementNS(NS, 'clipPath'); clip.id = 'ecg-clip';
-    const rect = document.createElementNS(NS, 'rect'); rect.setAttribute('x', 0); rect.setAttribute('y', -H); rect.setAttribute('height', H * 3); rect.setAttribute('width', 0);
+    const rect = document.createElementNS(NS, 'rect'); rect.setAttribute('x', 0); rect.setAttribute('width', 0);
     clip.appendChild(rect); svg.appendChild(clip);
     const live = $('.live', svg);
     live.setAttribute('clip-path', 'url(#ecg-clip)');
@@ -218,15 +184,74 @@
     const yearEl = $('.ecg-bpm', ecg);
     const yearTxt = document.createTextNode(''); if (yearEl) { yearEl.lastChild.remove?.(); yearEl.appendChild(yearTxt); }
     const years = nodes.map((n) => $('.yr', n).textContent);
-    const shift = W - innerWidth;
     const bar = $('.ecg-progress .bar i', ecg);
-    // x -> y lookup along the trace so the pen dot rides the line through every spike
-    const yAt = new Float32Array(Math.ceil(W) + 2).fill(mid);
-    for (let l = 0, L = live.getTotalLength(); l <= L; l += 2) { const pt = live.getPointAtLength(l); yAt[Math.round(pt.x)] = pt.y; }
-    let shown = -1;
+    let vw = innerWidth, small = false, builtW = 0, W = 0, mid = 0, shift = 0, xs = [], yAt = new Float32Array(2), shown = -1;
+
+    const build = () => {
+      vw = innerWidth; builtW = vw; small = vw <= 860;
+      ecg.classList.toggle('ecg-sm', small);
+      // phones: one card in focus at a time, the next one coming in from the right
+      const cardW = small ? Math.round(Math.min(vw * 0.72, 330)) : 240;
+      if (small) ecg.style.setProperty('--ecg-card', cardW + 'px'); else ecg.style.removeProperty('--ecg-card');
+      const tb = track.getBoundingClientRect();
+      const tallest = (cls) => Math.max(0, ...nodes.filter((n) => n.classList.contains(cls)).map((n) => $('.card', n).offsetHeight));
+      // highest a peak dot may sit and lowest a trough dot may sit, so no card touches the heading or the progress line
+      const room = () => {
+        const progTop = $('.ecg-progress', ecg).getBoundingClientRect().top - tb.top;
+        const headBottom = $('.ecg-head', ecg).getBoundingClientRect().bottom - tb.top;
+        return [headBottom + (small ? 10 : 16) + 22 + tallest('up'), progTop - (small ? 14 : 20) - 22 - tallest('down')];
+      };
+      ecg.classList.remove('ecg-tight');
+      let [lo, hi] = room();
+      // short phones: tighter type so the cards above and below the line both fit
+      if (small && hi - lo < 110) { ecg.classList.add('ecg-tight'); [lo, hi] = room(); }
+      const H = track.clientHeight;
+      // phones: cards on the same side of the line sit a card width plus a little apart
+      const gap = small ? Math.round(cardW * 0.53 + 6) : Math.max(300, Math.min(380, vw * 0.24));
+      const startX = small ? vw * 0.5 : vw * 0.42;
+      const lastX = startX + (nodes.length - 1) * gap;
+      W = small ? lastX + vw * 0.5 : lastX + vw * (1 - PEN) + 120;
+      track.style.width = W + 'px';
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.setAttribute('width', W);
+      rect.setAttribute('y', -H); rect.setAttribute('height', H * 3);
+      // build the ECG: flat baseline with a QRS complex at each milestone; on short screens the baseline moves to share what room there is
+      xs = nodes.map((_, i) => startX + i * gap);
+      let upMax, downD;
+      if (small) {
+        // phones: calmer spikes so the cards stay close to the line, the trace centred in the room left
+        const up = Math.min(H * 0.22, 130), dn = Math.min(H * 0.15, 90), k = Math.min(1, Math.max(0, hi - lo) / (up + dn));
+        upMax = Math.max(6, up * k); downD = Math.max(6, dn * k);
+        mid = (lo + upMax + hi - downD) / 2;
+      } else {
+        mid = lo + H * 0.15 <= hi - H * 0.1 ? Math.min(Math.max(H * 0.5, lo + H * 0.15), hi - H * 0.1) : (lo + hi) / 2;
+        upMax = Math.max(6, mid - lo);
+        downD = Math.max(6, Math.min(H * 0.3, hi - mid));
+      }
+      let d = `M0 ${mid}`, x = 0;
+      xs.forEach((nx, i) => {
+        // small p-waves between spikes for a real trace feel
+        for (let px = x + 60; px < nx - 70; px += 110) d += ` L${px} ${mid} q 14 -14 28 0`;
+        const peak = small ? upMax * (i % 2 ? 0.8 : 1) : Math.min(H * (i % 2 ? 0.38 : 0.48), upMax);
+        d += ` L${nx - 30} ${mid} L${nx - 18} ${mid + 14} L${nx - 6} ${mid - peak} L${nx + 8} ${mid + downD} L${nx + 20} ${mid} q 22 -22 44 0`;
+        x = nx + 64;
+        const n = nodes[i];
+        // pin the dot to the exact tip: the peak (up) or the trough (down) of this spike
+        n.style.left = (i % 2 ? nx + 8 : nx - 6) + 'px';
+        n.style.top = (i % 2 ? mid + downD : mid - peak) + 'px';
+      });
+      d += ` L${W} ${mid}`;
+      $$('path', svg).forEach((p) => p.setAttribute('d', d));
+      shift = W - vw;
+      // x -> y lookup along the trace so the pen dot rides the line through every spike
+      yAt = new Float32Array(Math.ceil(W) + 2).fill(mid);
+      for (let l = 0, L = live.getTotalLength(); l <= L; l += 2) { const pt = live.getPointAtLength(l); yAt[Math.round(pt.x)] = pt.y; }
+      shown = -1;
+    };
+
     const render = (p) => {
       gsap.set(track, { x: -shift * p });
-      const pen = shift * p + innerWidth * PEN;
+      const pen = shift * p + vw * PEN;
       rect.setAttribute('width', pen);
       head.setAttribute('cx', pen);
       head.setAttribute('cy', yAt[Math.round(pen)] ?? mid);
@@ -235,73 +260,40 @@
       nodes.forEach((n, i) => { const on = xs[i] <= pen; n.classList.toggle('on', on); if (on) last = i; });
       if (last !== shown) { shown = last; yearTxt.textContent = last >= 0 ? years[last] : years[0]; }
     };
-    ScrollTrigger.create({
-      trigger: ecg, pin: $('.ecg-pin', ecg), start: 'top top', end: () => '+=' + Math.round(shift * 1.1),
-      invalidateOnRefresh: true, onUpdate: (st) => render(st.progress),
-    });
-    render(0);
-  }
 
-  /* ---------- ECG heartbeat timeline, phones and tablets: a vertical trace that scroll draws ---------- */
-  if (ecg && matchMedia('(max-width: 860px)').matches) {
-    const list = $('.ecg-list', ecg), svg = $('.ecg-vsvg', ecg);
-    const items = list ? $$('li', list) : [];
-    if (svg && items.length) {
-      ecg.classList.add('ecg-live');
-      const NS = 'http://www.w3.org/2000/svg';
-      const SW = 62, X = 20, REACH = 30; // gutter width, baseline x, how far a spike reaches toward the text
-      const paths = $$('path', svg);
-      const live = $('.live', svg);
-      const clip = document.createElementNS(NS, 'clipPath'); clip.id = 'ecg-vclip';
-      const rect = document.createElementNS(NS, 'rect'); rect.setAttribute('x', -SW); rect.setAttribute('y', 0); rect.setAttribute('width', SW * 3); rect.setAttribute('height', 0);
-      clip.appendChild(rect); svg.appendChild(clip);
-      live.setAttribute('clip-path', 'url(#ecg-vclip)');
-      const tips = items.map(() => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('r', 5); c.setAttribute('class', 'tip'); svg.appendChild(c); return c; });
-      const pen = document.createElementNS(NS, 'circle'); pen.setAttribute('r', 5); pen.setAttribute('class', 'pen'); svg.appendChild(pen);
-      const years = items.map((li) => $('.yr', li).textContent);
-      const yearEl = $('.ecg-mbar .ecg-bpm b', ecg), bar = $('.ecg-mbar .bar i', ecg);
-      let H = 0, ys = [], xAt = new Float32Array(2), shown = -2, prog = 0;
-      const build = () => {
-        H = list.offsetHeight;
-        svg.setAttribute('viewBox', `0 0 ${SW} ${H}`); svg.setAttribute('width', SW); svg.setAttribute('height', H);
-        // each beat peaks level with the middle of its year (offsetTop ignores the reveal transform)
-        ys = items.map((li) => li.offsetTop + $('.yr', li).offsetHeight / 2);
-        let d = `M${X} 0`, y = 0;
-        ys.forEach((ny, i) => {
-          for (let py = y + 26; py < ny - 46; py += 58) d += ` L${X} ${py} q -9 8 0 16`; // small p-waves between beats
-          const reach = i % 2 ? REACH * 0.78 : REACH;
-          d += ` L${X} ${ny - 26} L${X - 6} ${ny - 17} L${X + reach} ${ny} L${X - 12} ${ny + 11} L${X} ${ny + 19} q -10 9 0 18`;
-          y = ny + 37;
-          tips[i].setAttribute('cx', X + reach); tips[i].setAttribute('cy', ny);
-        });
-        d += ` L${X} ${H}`;
-        paths.forEach((p) => p.setAttribute('d', d));
-        // y -> x lookup so the pen rides the line through every spike
-        xAt = new Float32Array(Math.ceil(H) + 2).fill(X);
-        for (let l = 0, L = live.getTotalLength(); l <= L; l += 1.5) { const pt = live.getPointAtLength(l); xAt[Math.max(0, Math.round(pt.y))] = pt.x; }
-      };
-      const render = (p) => {
-        prog = p;
-        const py = p * H;
-        rect.setAttribute('height', py);
-        pen.setAttribute('cy', py); pen.setAttribute('cx', xAt[Math.round(py)] ?? X);
-        if (bar) bar.style.transform = `scaleX(${p})`;
-        let last = -1;
-        items.forEach((li, i) => { const on = ys[i] <= py + 1; li.classList.toggle('on', on); tips[i].classList.toggle('on', on); if (on) last = i; });
-        if (last !== shown) { shown = last; if (yearEl) yearEl.textContent = years[Math.max(0, last)]; }
-      };
+    // phone browser bars showing and hiding must not re-lay the pinned section out
+    ScrollTrigger.config({ ignoreMobileResize: true });
+    let runs = 0;
+    gsap.matchMedia().add('(min-height: 500px)', () => {
+      ecg.classList.add('ecg-hz');
       build();
-      // no pin and no scrub: the pen sits on a line 62% down the screen and the page scrolls past it
-      const vst = ScrollTrigger.create({
-        trigger: list, start: 'top 62%', end: 'bottom 62%',
-        onRefresh: (st) => { build(); render(st.progress); },
-        onUpdate: (st) => render(st.progress),
+      // rebuild on a real width change (rotation, window resize); phones also rebuild on every refresh so
+      // late-loading fonts cannot leave cards overlapping the line. The rebuild runs inside `end`, where
+      // ScrollTrigger has already released the pin, so the section is measured at its natural size.
+      let dirty = false;
+      const onInit = () => { if (innerWidth !== builtW || small) dirty = true; };
+      ScrollTrigger.addEventListener('refreshInit', onInit);
+      ScrollTrigger.create({
+        trigger: ecg, pin: $('.ecg-pin', ecg), start: 'top top',
+        // desktop: a little more than the sideways distance; phones: ~0.3 screen heights per milestone
+        end: () => { if (dirty) { dirty = false; build(); } return '+=' + Math.round(small ? Math.max(shift * 1.1, (nodes.length - 1) * innerHeight * 0.3) : shift * 1.1); },
+        invalidateOnRefresh: true, anticipatePin: innerWidth <= 860 ? 1 : 0, refreshPriority: 1,
+        onUpdate: (s) => render(s.progress), onRefresh: (s) => render(s.progress),
       });
       render(0);
-      // pass 3 review: ScrollTrigger skips its refresh when a phone is rotated back to the size it loaded at, which left the trace built for the other orientation
+      // a landscape phone rotated back to portrait: the pin comes back after the triggers below it were measured
+      if (runs++) { ScrollTrigger.sort(); requestAnimationFrame(() => ScrollTrigger.refresh()); }
+      // ScrollTrigger can skip its refresh when a phone is rotated back to the size it loaded at
       let rz = 0;
-      window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (list.offsetHeight !== H) { ScrollTrigger.refresh(); render(vst.progress); } }, 300); });
-    }
+      const onResize = () => { clearTimeout(rz); rz = setTimeout(() => { if (innerWidth !== builtW) ScrollTrigger.refresh(); }, 250); };
+      addEventListener('resize', onResize);
+      return () => {
+        clearTimeout(rz); removeEventListener('resize', onResize);
+        ScrollTrigger.removeEventListener('refreshInit', onInit);
+        ecg.classList.remove('ecg-hz');
+        gsap.set(track, { x: 0 });
+      };
+    });
   }
 
   /* ---------- diagonal cobalt wipe ---------- */
@@ -357,7 +349,8 @@
      cursor speed. Idles into an automatic wave on touch. */
   function initHero() {
     const hero = $('.hero');
-    if (!hero || reduced) return;
+    if (!hero) return;
+    if (reduced) { heroStillEcg(hero); return; }
     const name = $('.hero-name', hero);
     const photo = $('.hero-bg img', hero);
     const canvas = $('.hero-ecg', hero);
@@ -380,9 +373,10 @@
       });
       walk(lineSpan);
     });
-    name.setAttribute('aria-label', name.textContent.replace(/\s+/g, ' ').trim());
+    name.setAttribute('aria-label', $$('.line', name).map((l) => l.textContent.trim()).join(' ').replace(/^Dr\.\s*/, 'Dr. '));
+    const h3 = hero3D(hero, name, chars); // phones: the name as a 3D object (null elsewhere)
     let centers = [];
-    const measure = () => { centers = chars.map((c) => { const r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2 + scrollY]; }); };
+    const measure = () => { h3?.measure(); centers = chars.map((c) => { const r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2 + scrollY]; }); };
     measure();
     document.fonts?.ready.then(measure);
     addEventListener('resize', () => { name.style.fontSize = ''; measure(); });
@@ -400,6 +394,10 @@
       if (photo && fine) photo.style.translate = `${((e.clientX - r.left) / r.width - 0.5) * -18}px ${((e.clientY - r.top) / r.height - 0.5) * -10}px`;
     });
     hero.addEventListener('pointerleave', () => { lastMove = 0; });
+    // touch: the finger keeps steering the letters even after the page starts to scroll (passive, never blocks it)
+    const onTouch = (e) => { const t = e.touches[0]; if (t) { px = t.pageX; py = t.pageY; lastMove = performance.now(); } };
+    hero.addEventListener('touchstart', onTouch, { passive: true });
+    hero.addEventListener('touchmove', onTouch, { passive: true });
 
     // live ECG (sweep monitor)
     const ctx = canvas?.getContext('2d');
@@ -416,34 +414,40 @@
     const wave = (t) => 0.1 * g(t, 0.14, 0.025) - 0.16 * g(t, 0.225, 0.008) + g(t, 0.25, 0.011) - 0.32 * g(t, 0.276, 0.01) + 0.24 * g(t, 0.45, 0.04);
 
     let visible = true, raf = 0, prev = performance.now(), auto = 0;
-    new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible && !raf) { prev = performance.now(); raf = requestAnimationFrame(tick); } }).observe(hero);
+    const wake = () => { if (visible && !document.hidden && !raf) { prev = performance.now(); raf = requestAnimationFrame(tick); } };
+    new IntersectionObserver(([en]) => { visible = en.isIntersecting; wake(); }).observe(hero);
+    document.addEventListener('visibilitychange', wake);
     function tick(now) {
       raf = 0;
-      if (!visible) return;
+      if (!visible || document.hidden) return;
       const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
       const idle = now - lastMove > 2200;
+      const on3d = h3?.on();
 
       // letters: a virtual cursor sweeps the name when the visitor is idle or on touch
       let cx = px, cy = py;
       if (idle) {
         auto += dt;
-        const nr = name.getBoundingClientRect();
+        const nr = on3d ? h3.box : name.getBoundingClientRect(); // phones: cached box, no layout read per frame
         cx = nr.left + nr.width * (0.5 + 0.48 * Math.sin(auto * 0.7));
-        cy = nr.top + scrollY + nr.height * (0.5 + 0.35 * Math.sin(auto * 1.3));
+        cy = (on3d ? nr.top : nr.top + scrollY) + nr.height * (0.5 + 0.35 * Math.sin(auto * 1.3));
       }
-      const R = Math.max(140, innerWidth * 0.13);
+      const R = on3d ? innerWidth * 0.17 : Math.max(140, innerWidth * 0.13);
       chars.forEach((c, i) => {
         const [x, y] = centers[i] || [0, 0];
         const f = Math.exp(-(((x - cx) ** 2 + (y - cy) ** 2) / (R * R)));
         const tw = c._line ? 800 - 600 * f : 250 + 620 * f;
         // only the weight swells; the light line never widens, so the name keeps its width
-        const td = c._line ? 112 - 24 * f : 100;
+        // (phones: the width axis compensates the weight on both lines, so each line keeps spanning the screen)
+        const td = on3d ? (c._line ? 112 + 13 * f : 100 - 12 * f) : c._line ? 112 - 24 * f : 100;
         c._w += (tw - c._w) * 0.14; c._d += (td - c._d) * 0.14;
         c.style.setProperty('--w', c._w.toFixed(1));
         c.style.setProperty('--d', c._d.toFixed(1));
+        if (on3d) h3.mirror(i, c);
       });
       // safety: if the name would ever run past the screen edge, step the size down until it fits
-      if (name.scrollWidth > name.clientWidth + 2) name.style.fontSize = parseFloat(getComputedStyle(name).fontSize) * 0.985 + 'px';
+      // (phones size each line once in h3.measure instead)
+      if (!on3d && name.scrollWidth > name.clientWidth + 2) name.style.fontSize = parseFloat(getComputedStyle(name).fontSize) * 0.985 + 'px';
 
       // pulse: cursor speed raises the heart rate, it settles back when still
       speed *= 0.94;
@@ -475,9 +479,165 @@
         ctx.fillStyle = '#e2412e'; ctx.shadowColor = 'rgba(226,65,46,0.9)'; ctx.shadowBlur = 12;
         ctx.beginPath(); ctx.arc(hx, hy, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
       }
+      h3?.frame(dt, now, phase);
       raf = requestAnimationFrame(tick);
     }
     raf = requestAnimationFrame(tick);
+  }
+
+  /* phones (portrait): the name is the object. It tilts toward the finger, the phone (Android, no prompt)
+     or idles in a slow float; a stepped depth follows the tilt, a floor shadow slides under it, and a tap
+     cycles three looks: ink, blueprint, pulse (the depth beats with the ECG).
+     Per frame it only writes a transform, a shadow string and two opacities; boxes are read on measure. */
+  function hero3D(hero, name, chars) {
+    const mq = matchMedia('(max-width: 760px) and (orientation: portrait)');
+    const stage = $('.hero-m-stage', hero);
+    if (!stage) return null;
+    const floor = $('.hero-m-floor', stage), stats = $('.hero-m-stats', hero);
+    const lines = $$(':scope > .line', name);
+    // the depth: a copy of the letters behind the face, hidden from screen readers
+    const depth = document.createElement('span');
+    depth.className = 'hero-depth'; depth.setAttribute('aria-hidden', 'true');
+    lines.forEach((l) => depth.appendChild(l.cloneNode(true)));
+    $$('[style]', depth).forEach((el) => el.removeAttribute('style')); // drop the entrance tween's start state
+    name.appendChild(depth);
+    const mirrors = $$('.ch', depth);
+
+    const LOOKS = [ // near and far colour of the depth, then the soft cast shadow
+      { label: '01 — Ink', near: [118, 122, 136], far: [214, 216, 224], soft: [14, 15, 19, 0.12] },
+      { label: '02 — Blueprint', near: [43, 63, 159], far: [176, 186, 230], soft: [43, 63, 159, 0.12] },
+      { label: '03 — Pulse', near: [226, 65, 46], far: [246, 192, 182], soft: [226, 65, 46, 0.16] },
+    ];
+    const figName = $('.hero-m-fig b', stage), readout = $('.hero-m-read', stage);
+    let lastRead = 0;
+    const pal = [...LOOKS[0].near, ...LOOKS[0].far, ...LOOKS[0].soft];
+    const box = { left: 0, top: 0, width: 1, height: 1 };
+    let active = false, look = 0, liveAt = Infinity, touching = false, lastTouch = -1e9;
+    let tx = 0, ty = 0, gyro = null, gBase = null, rx = 4, ry = -3, kick = 0, D = 8, heroTop = 0, heroH = 1, stageH = 300, lastShadow = '';
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+    const setActive = (on) => {
+      active = on;
+      hero.classList.toggle('is-3d', on);
+      if (!on) { name.style.transform = ''; depth.style.textShadow = ''; lastShadow = ''; }
+    };
+    const measure = () => {
+      if (mq.matches !== active) setActive(mq.matches);
+      if (!active) return;
+      name.style.transform = '';
+      // each line spans the content width: size it from its own measured width (the width axis keeps it there)
+      const cw = name.clientWidth * 0.97; // a little air for the tilt
+      lines.forEach((l, i) => {
+        const w = l.firstElementChild.offsetWidth;
+        const fs = parseFloat(getComputedStyle(l).fontSize);
+        if (w > 0) hero.style.setProperty(`--l${i + 1}`, (fs * cw / w).toFixed(2) + 'px');
+      });
+      if (stats) hero.style.setProperty('--hm-stats', stats.offsetHeight + 'px');
+      const hr = hero.getBoundingClientRect();
+      heroTop = hr.top + scrollY; heroH = hero.offsetHeight || 1; stageH = stage.offsetHeight || 300;
+      box.left = hr.left + name.offsetLeft; box.top = heroTop + name.offsetTop; box.width = name.offsetWidth; box.height = name.offsetHeight;
+      D = parseFloat(getComputedStyle(lines[0]).fontSize) * 0.1;
+    };
+    mq.addEventListener?.('change', () => { measure(); });
+    setTimeout(() => { liveAt = performance.now(); hero.classList.add('is-live'); }, 1500); // after the letters have risen in
+
+    // finger: the face turns toward it; released, it eases home
+    const onT = (e) => {
+      const t = e.touches[0]; if (!t || !active) return;
+      tx = clamp((t.pageX - (box.left + box.width / 2)) / (box.width / 2), -1, 1);
+      ty = clamp((t.pageY - (box.top + box.height / 2)) / (stageH / 2), -1, 1);
+      touching = true; hero.classList.add('is-touched');
+    };
+    hero.addEventListener('touchstart', onT, { passive: true });
+    hero.addEventListener('touchmove', onT, { passive: true });
+    const offT = () => { touching = false; lastTouch = performance.now(); };
+    hero.addEventListener('touchend', offT, { passive: true });
+    hero.addEventListener('touchcancel', offT, { passive: true });
+    hero.addEventListener('pointermove', (e) => { // a mouse on a narrow window
+      if (e.pointerType !== 'mouse' || !active) return;
+      tx = clamp((e.pageX - (box.left + box.width / 2)) / (box.width / 2), -1, 1);
+      ty = clamp((e.pageY - (box.top + box.height / 2)) / (stageH / 2), -1, 1);
+      lastTouch = performance.now();
+    });
+    // the phone itself: only where no permission prompt is needed (Android); iOS is left alone
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== 'function') {
+      addEventListener('deviceorientation', (e) => {
+        if (e.beta == null || e.gamma == null) return;
+        if (gBase == null) gBase = e.beta;
+        gBase += (e.beta - gBase) * 0.004; // slowly re-centres on however the phone is held
+        gyro = { b: e.beta, g: e.gamma };
+      }, { passive: true });
+    }
+    // tap: next look, with a small push of depth
+    name.addEventListener('click', () => {
+      if (!active) return;
+      look = (look + 1) % LOOKS.length; hero.dataset.look = look; kick = 1;
+      hero.classList.add('is-touched');
+      if (figName) figName.textContent = LOOKS[look].label;
+    });
+
+    const g = (t, c, w) => Math.exp(-(((t - c) / w) ** 2));
+    const frame = (dt, now, phase) => {
+      if (!active) return;
+      const t = now / 1000;
+      let trx, tr;
+      if (touching || now - lastTouch < 700) { trx = 3 - ty * 12; tr = tx * 14; }
+      else if (gyro) { trx = 3 + clamp(-(gyro.b - gBase) * 0.35, -10, 10); tr = clamp(gyro.g * 0.45, -13, 13); }
+      else { trx = 4 + 2.4 * Math.sin(t * 0.55); tr = -3 + 6.5 * Math.sin(t * 0.37 + 1.2); }
+      const sp = clamp((scrollY - heroTop) / heroH, 0, 1); // leaving the hero tips the name back
+      trx += sp * 26;
+      const k = 1 - Math.exp(-dt * (touching ? 9 : 3.2));
+      rx += (trx - rx) * k; ry += (tr - ry) * k;
+      kick *= Math.exp(-dt * 3.5);
+
+      // palette eases toward the chosen look
+      const L = LOOKS[look], tgt = [...L.near, ...L.far, ...L.soft], kp = 1 - Math.exp(-dt * 5);
+      for (let i = 0; i < pal.length; i++) pal[i] += (tgt[i] - pal[i]) * kp;
+      const beat = look === 2 ? g(phase, 0.27, 0.045) + 0.35 * g(phase, 0.46, 0.05) : 0;
+      const grow = clamp((now - liveAt) / 900, 0, 1), ease = 1 - (1 - grow) ** 3;
+      const Dp = D * ease * (1 + 0.4 * kick + 0.5 * beat);
+      const dx = Dp * clamp(0.38 - ry / 13, -0.9, 1.3), dy = Dp * clamp(0.62 + rx / 13, -0.6, 1.6);
+
+      const N = 12; let s = '';
+      for (let i = 1; i <= N; i++) {
+        const f = (i - 1) / (N - 1);
+        const c = [0, 1, 2].map((j) => Math.round(pal[j] + (pal[j + 3] - pal[j]) * f));
+        s += `${(dx * i / N).toFixed(1)}px ${(dy * i / N).toFixed(1)}px 0 rgb(${c})`;
+        s += ', ';
+      }
+      s += `${(dx * 1.5).toFixed(1)}px ${(dy * 1.5 + 6).toFixed(1)}px ${(14 + 12 * beat).toFixed(0)}px rgba(${pal.slice(6, 9).map(Math.round)},${(pal[9] * ease + 0.25 * beat).toFixed(3)})`;
+      if (s !== lastShadow) { depth.style.textShadow = s; depth.style.color = `rgb(${pal.slice(0, 3).map(Math.round)})`; lastShadow = s; }
+
+      name.style.transform = `perspective(620px) translate3d(0, ${(-sp * 24).toFixed(1)}px, 0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) scale(${(1 - Math.abs(ry) * 0.0035).toFixed(4)})`; // the near edge never reaches the screen edge
+      if (floor) {
+        floor.style.transform = `translate3d(${(dx * 2.2).toFixed(1)}px, ${(dy * 0.8 - sp * 20).toFixed(1)}px, 0) scale(${(1 - Math.abs(ry) / 70).toFixed(3)}, ${(0.9 + rx / 60).toFixed(3)})`;
+        floor.style.opacity = (ease * (1 - sp) * clamp(0.6 + rx / 30, 0.25, 1)).toFixed(3);
+      }
+      // instrument readout of the tilt, a few times a second
+      if (readout && now - lastRead > 120) {
+        lastRead = now;
+        const f = (v) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1).padStart(4, '0') + '°';
+        readout.textContent = `X ${f(rx)}  Y ${f(ry)}`;
+      }
+    };
+    const mirror = (i, c) => { const m = mirrors[i]; if (m) { m.style.setProperty('--w', c._w.toFixed(1)); m.style.setProperty('--d', c._d.toFixed(1)); } };
+    return { on: () => active, measure, frame, mirror, box };
+  }
+
+  /* reduced motion: no loop, just one still trace behind the name on phones */
+  function heroStillEcg(hero) {
+    const canvas = $('.hero-ecg', hero);
+    if (!canvas || !canvas.clientWidth) return;
+    const dpr = Math.min(2, devicePixelRatio || 1), W = canvas.clientWidth, H = canvas.clientHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    const c = canvas.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const g = (t, m, w) => Math.exp(-(((t - m) / w) ** 2));
+    const wave = (t) => 0.1 * g(t, 0.14, 0.025) - 0.16 * g(t, 0.225, 0.008) + g(t, 0.25, 0.011) - 0.32 * g(t, 0.276, 0.01) + 0.24 * g(t, 0.45, 0.04);
+    const mid = H * 0.62, amp = H * 0.36, period = Math.max(150, W * 0.42);
+    c.lineWidth = 1.6; c.lineJoin = 'round'; c.strokeStyle = 'rgba(226, 65, 46, 0.55)';
+    c.beginPath();
+    for (let x = 0; x <= W; x++) { const y = mid - wave(((x + period * 0.55) / period) % 1) * amp; x ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.stroke();
   }
 
   /* hover preview card that follows the cursor on list rows */
