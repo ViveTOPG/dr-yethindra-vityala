@@ -197,12 +197,16 @@
       const tallest = (cls) => Math.max(0, ...nodes.filter((n) => n.classList.contains(cls)).map((n) => $('.card', n).offsetHeight));
       // highest a peak dot may sit and lowest a trough dot may sit, so no card touches the heading or the progress line
       const room = () => {
+        const tb = track.getBoundingClientRect();
         const progTop = $('.ecg-progress', ecg).getBoundingClientRect().top - tb.top;
         const headBottom = $('.ecg-head', ecg).getBoundingClientRect().bottom - tb.top;
         return [headBottom + (small ? 10 : 16) + 22 + tallest('up'), progTop - (small ? 14 : 20) - 22 - tallest('down')];
       };
-      ecg.classList.remove('ecg-tight');
+      ecg.classList.remove('ecg-tight', 'ecg-compact');
       let [lo, hi] = room();
+      // short laptop screens: smaller heading and cards so the spikes keep their height
+      const compact = !small && hi - lo < 200;
+      if (compact) { ecg.classList.add('ecg-compact'); [lo, hi] = room(); }
       // short phones: tighter type so the cards above and below the line both fit
       if (small && hi - lo < 110) { ecg.classList.add('ecg-tight'); [lo, hi] = room(); }
       const H = track.clientHeight;
@@ -223,6 +227,10 @@
         const up = Math.min(H * 0.22, 130), dn = Math.min(H * 0.15, 90), k = Math.min(1, Math.max(0, hi - lo) / (up + dn));
         upMax = Math.max(6, up * k); downD = Math.max(6, dn * k);
         mid = (lo + upMax + hi - downD) / 2;
+      } else if (compact) {
+        const span = Math.max(0, hi - lo);
+        upMax = Math.max(6, span * 0.6); downD = Math.max(6, span * 0.4);
+        mid = lo + upMax;
       } else {
         mid = lo + H * 0.15 <= hi - H * 0.1 ? Math.min(Math.max(H * 0.5, lo + H * 0.15), hi - H * 0.1) : (lo + hi) / 2;
         upMax = Math.max(6, mid - lo);
@@ -232,7 +240,7 @@
       xs.forEach((nx, i) => {
         // small p-waves between spikes for a real trace feel
         for (let px = x + 60; px < nx - 70; px += 110) d += ` L${px} ${mid} q 14 -14 28 0`;
-        const peak = small ? upMax * (i % 2 ? 0.8 : 1) : Math.min(H * (i % 2 ? 0.38 : 0.48), upMax);
+        const peak = small || compact ? upMax * (i % 2 ? 0.8 : 1) : Math.min(H * (i % 2 ? 0.38 : 0.48), upMax);
         d += ` L${nx - 30} ${mid} L${nx - 18} ${mid + 14} L${nx - 6} ${mid - peak} L${nx + 8} ${mid + downD} L${nx + 20} ${mid} q 22 -22 44 0`;
         x = nx + 64;
         const n = nodes[i];
