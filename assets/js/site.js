@@ -579,9 +579,9 @@
     // tap: next look, with a small push of depth
     name.addEventListener('click', () => {
       if (!active) return;
-      look = (look + 1) % LOOKS.length; hero.dataset.look = look; kick = 1;
+      kick = 1; // one look only (ink): a tap just gives a small push of depth
       hero.classList.add('is-touched');
-      if (figName) figName.textContent = LOOKS[look].label;
+
     });
 
     const g = (t, c, w) => Math.exp(-(((t - c) / w) ** 2));
